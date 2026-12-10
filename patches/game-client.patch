@@ -1,5 +1,5 @@
 diff --git a/public/dev/uikit.html b/public/dev/uikit.html
-index 77f8dfa..9076be2 100644
+index 36ac3aa..c3e00f5 100644
 --- a/public/dev/uikit.html
 +++ b/public/dev/uikit.html
 @@ -10,10 +10,7 @@
@@ -15,7 +15,7 @@ index 77f8dfa..9076be2 100644
    <link rel="stylesheet" href="/css/theme.css" />
    <link rel="stylesheet" href="/css/components.css" />
 diff --git a/public/index.html b/public/index.html
-index f76ba0e..92b77c4 100644
+index 407b8b0..5570e56 100644
 --- a/public/index.html
 +++ b/public/index.html
 @@ -22,11 +22,9 @@
@@ -33,7 +33,7 @@ index f76ba0e..92b77c4 100644
    <script src="/js/webFonts.js" defer></script>
    <!-- Self-hosted Bender / Novecento (provided by the assets pipeline). -->
    <link rel="stylesheet" href="/fonts/fonts.css" />
-@@ -55,6 +53,8 @@
+@@ -59,6 +57,8 @@
    <link rel="stylesheet" href="/css/emotes.css" />
    <link rel="stylesheet" href="/css/devices.css" />
    <link rel="stylesheet" href="/css/ui-theme.css" />
@@ -42,7 +42,7 @@ index f76ba0e..92b77c4 100644
  
    <script type="importmap">
      { "imports": { "preact": "/vendor/preact.module.js", "preact/hooks": "/vendor/hooks.module.js", "htm": "/vendor/htm.module.js" } }
-@@ -90,6 +90,9 @@
+@@ -94,6 +94,9 @@
    <noscript><p style="color:#c3cbc7;text-align:center;padding:40px">需要启用 JavaScript 才能运行本游戏。</p></noscript>
  
    <script src="/js/boot.js"></script>
@@ -184,19 +184,19 @@ index 2be675b..cdceb1d 100644
    return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}/ws`;
  }
 diff --git a/public/js/screens/room.js b/public/js/screens/room.js
-index 097d42c..6568585 100644
+index 03855de..179ba80 100644
 --- a/public/js/screens/room.js
 +++ b/public/js/screens/room.js
-@@ -65,7 +65,7 @@ import { VersionVote, versionVoteOf } from '../ui/versionVote.js';
+@@ -73,7 +73,7 @@ import { VersionVote, versionVoteOf } from '../ui/versionVote.js';
  import { VersionPicker } from '../ui/versionPicker.js';
- import { DEFAULT_VERSION, ladderModes, lobbyVersion, needsContent, offeredDifficulties, roomVersion, seasonOf, serverDefaultVersion, soloTimedOf, soloTimeMsgid, versionLabel } from '../versions.js';
+ import { DEFAULT_VERSION, REGULATION_SEASON, ladderModes, lobbyVersion, needsContent, offeredDifficulties, roomVersion, seasonOf, serverDefaultVersion, soloTimedOf, soloTimeMsgid, versionLabel } from '../versions.js';
  import { hasScriptConsent, rememberScriptConsent, pageVersion } from '../content.js';
 -import { net } from '../net.js';
 +import { net, resolveServerTarget, toHttpUrl } from '../net.js';
  import { store, useStore, shallowEqual, emptyMatch, isSpectating, savePref } from '../store.js';
  import { data, useData, getConfig } from '../data.js';
  import { chessAvatarUrl, chessPortraitUrl } from '../ui/assetUrls.js';
-@@ -192,10 +192,11 @@ export function botNameParts(seat) {
+@@ -211,10 +211,11 @@ export function botNameParts(seat) {
    return m ? [m[1], m[2]] : null;
  }
  
