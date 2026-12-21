@@ -27,6 +27,22 @@ on:
         description: '闸门：payload 内 build.json 的 game.app 必须等于此值；留空则要求等于本仓库 package.json 的 version'
         required: false
         default: ''
+      payload_parts:
+        description: '多片 payload：每行一个 URL（按顺序拼成 payload.tar.gz）；给了它就不看 payload_url'
+        required: false
+        default: ''
+      payload_sha256:
+        description: '可选：拼接后 payload.tar.gz 的 sha256，用来核对'
+        required: false
+        default: ''
+      win_only:
+        description: 'yes=只跑 Windows 桌面那条 lane'
+        required: false
+        default: 'no'
+        type: choice
+        options:
+          - 'no'
+          - 'yes'
   # 以前这里还有 `push: tags: v*`。删掉的原因是它会自己咬自己：`publish-client` 发布玩家版那一步会建 git tag
   # （v0.2.3-c33 这种），tag 一出现就再触发一次全量构建 —— 而那次用的是这个输入的**默认值**，
   # 也就是 dl.lain42.top 那个已经 403 的旧 OSS 地址。结果是"发一次版，多一跑错料的构建"，
@@ -51,11 +67,31 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          URL="${{ github.event.inputs.payload_url }}"
-          [ -n "$URL" ] || URL="https://dl.lain42.top/downloads/stronghold-protocol/client/sp-client-payload.tar.gz"
-          echo "payload: $URL"
           mkdir -p build/client/www
-          curl -fL --retry 3 --retry-delay 3 "$URL" -o payload.tar.gz
+          PARTS="${{ github.event.inputs.payload_parts }}"
+          if [ -n "$PARTS" ]; then
+            : > payload.tar.gz
+            n=0
+            while IFS= read -r p; do
+              [ -n "$p" ] || continue
+              n=$((n+1))
+              echo "payload part $n: $p"
+              curl -fL --retry 3 --retry-delay 3 "$p" -o part.bin
+              cat part.bin >> payload.tar.gz
+              rm -f part.bin
+            done <<< "$PARTS"
+          else
+            URL="${{ github.event.inputs.payload_url }}"
+            [ -n "$URL" ] || URL="https://dl.lain42.top/downloads/stronghold-protocol/client/sp-client-payload.tar.gz"
+            echo "payload: $URL"
+            curl -fL --retry 3 --retry-delay 3 "$URL" -o payload.tar.gz
+          fi
+          SHA="${{ github.event.inputs.payload_sha256 }}"
+          if [ -n "$SHA" ]; then
+            if command -v sha256sum >/dev/null 2>&1; then GOT=$(sha256sum payload.tar.gz | cut -d' ' -f1); else GOT=$(shasum -a 256 payload.tar.gz | cut -d' ' -f1); fi
+            echo "payload.tar.gz sha256=$GOT"
+            [ "$GOT" = "$SHA" ] || { echo "闸门：payload sha256 不符：$GOT != $SHA"; exit 1; }
+          fi
           ls -lh payload.tar.gz
           tar -xzf payload.tar.gz -C build/client/www
           echo "解压文件数: $(find build/client/www -type f | wc -l)"
@@ -239,6 +275,7 @@ jobs:
   #   2) **没有联机组件**：EasyTier 上游没有给 macOS 的二进制，所以 extraResources 的 ../build/lan 是空目录，
   #      客户端会报 `disabled`，选服页不显示联机卡片 —— 其余功能一切照旧。
   macos-dmg:
+    if: inputs.win_only != 'yes'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -250,11 +287,31 @@ jobs:
       - name: 下载并解压 payload
         run: |
           set -euo pipefail
-          URL="${{ github.event.inputs.payload_url }}"
-          [ -n "$URL" ] || URL="https://dl.lain42.top/downloads/stronghold-protocol/client/sp-client-payload.tar.gz"
-          echo "payload: $URL"
           mkdir -p build/client/www
-          curl -fL --retry 3 --retry-delay 3 "$URL" -o payload.tar.gz
+          PARTS="${{ github.event.inputs.payload_parts }}"
+          if [ -n "$PARTS" ]; then
+            : > payload.tar.gz
+            n=0
+            while IFS= read -r p; do
+              [ -n "$p" ] || continue
+              n=$((n+1))
+              echo "payload part $n: $p"
+              curl -fL --retry 3 --retry-delay 3 "$p" -o part.bin
+              cat part.bin >> payload.tar.gz
+              rm -f part.bin
+            done <<< "$PARTS"
+          else
+            URL="${{ github.event.inputs.payload_url }}"
+            [ -n "$URL" ] || URL="https://dl.lain42.top/downloads/stronghold-protocol/client/sp-client-payload.tar.gz"
+            echo "payload: $URL"
+            curl -fL --retry 3 --retry-delay 3 "$URL" -o payload.tar.gz
+          fi
+          SHA="${{ github.event.inputs.payload_sha256 }}"
+          if [ -n "$SHA" ]; then
+            if command -v sha256sum >/dev/null 2>&1; then GOT=$(sha256sum payload.tar.gz | cut -d' ' -f1); else GOT=$(shasum -a 256 payload.tar.gz | cut -d' ' -f1); fi
+            echo "payload.tar.gz sha256=$GOT"
+            [ "$GOT" = "$SHA" ] || { echo "闸门：payload sha256 不符：$GOT != $SHA"; exit 1; }
+          fi
           ls -lh payload.tar.gz
           tar -xzf payload.tar.gz -C build/client/www
           echo "解压文件数: $(find build/client/www -type f | wc -l)"
@@ -323,7 +380,7 @@ jobs:
     # （「准备固定签名钥匙」那一步 exit 1，见 docs/ANDROID-SIGNING.md），而 GitHub 不允许在 job 级 `if:`
     # 里读 secrets —— 所以用仓库变量当开关：要出 apk 就设 Variable `SP_ANDROID_ENABLED=1` 并配好两个 secret，
     # 没设就整条 lane skipped，不会把整次构建染红。
-    if: vars.SP_ANDROID_ENABLED == '1'
+    if: vars.SP_ANDROID_ENABLED == '1' && inputs.win_only != 'yes'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -376,11 +433,31 @@ jobs:
       - name: 下载并解压 payload
         run: |
           set -euo pipefail
-          URL="${{ github.event.inputs.payload_url }}"
-          [ -n "$URL" ] || URL="https://dl.lain42.top/downloads/stronghold-protocol/client/sp-client-payload.tar.gz"
-          echo "payload: $URL"
           mkdir -p build/client/www
-          curl -fL --retry 3 --retry-delay 3 "$URL" -o payload.tar.gz
+          PARTS="${{ github.event.inputs.payload_parts }}"
+          if [ -n "$PARTS" ]; then
+            : > payload.tar.gz
+            n=0
+            while IFS= read -r p; do
+              [ -n "$p" ] || continue
+              n=$((n+1))
+              echo "payload part $n: $p"
+              curl -fL --retry 3 --retry-delay 3 "$p" -o part.bin
+              cat part.bin >> payload.tar.gz
+              rm -f part.bin
+            done <<< "$PARTS"
+          else
+            URL="${{ github.event.inputs.payload_url }}"
+            [ -n "$URL" ] || URL="https://dl.lain42.top/downloads/stronghold-protocol/client/sp-client-payload.tar.gz"
+            echo "payload: $URL"
+            curl -fL --retry 3 --retry-delay 3 "$URL" -o payload.tar.gz
+          fi
+          SHA="${{ github.event.inputs.payload_sha256 }}"
+          if [ -n "$SHA" ]; then
+            if command -v sha256sum >/dev/null 2>&1; then GOT=$(sha256sum payload.tar.gz | cut -d' ' -f1); else GOT=$(shasum -a 256 payload.tar.gz | cut -d' ' -f1); fi
+            echo "payload.tar.gz sha256=$GOT"
+            [ "$GOT" = "$SHA" ] || { echo "闸门：payload sha256 不符：$GOT != $SHA"; exit 1; }
+          fi
           ls -lh payload.tar.gz
           tar -xzf payload.tar.gz -C build/client/www
           echo "解压文件数: $(find build/client/www -type f | wc -l)"
@@ -498,6 +575,7 @@ jobs:
   # 前面四道闸门与另两个 job 逐字一致（GitHub 的 workflow 不支持 YAML 锚点，所以只能抄；
   # 抄漏一处就是给玩家发一份没把关的包）。
   ios:
+    if: inputs.win_only != 'yes'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -509,11 +587,31 @@ jobs:
       - name: 下载并解压 payload
         run: |
           set -euo pipefail
-          URL="${{ github.event.inputs.payload_url }}"
-          [ -n "$URL" ] || URL="https://dl.lain42.top/downloads/stronghold-protocol/client/sp-client-payload.tar.gz"
-          echo "payload: $URL"
           mkdir -p build/client/www
-          curl -fL --retry 3 --retry-delay 3 "$URL" -o payload.tar.gz
+          PARTS="${{ github.event.inputs.payload_parts }}"
+          if [ -n "$PARTS" ]; then
+            : > payload.tar.gz
+            n=0
+            while IFS= read -r p; do
+              [ -n "$p" ] || continue
+              n=$((n+1))
+              echo "payload part $n: $p"
+              curl -fL --retry 3 --retry-delay 3 "$p" -o part.bin
+              cat part.bin >> payload.tar.gz
+              rm -f part.bin
+            done <<< "$PARTS"
+          else
+            URL="${{ github.event.inputs.payload_url }}"
+            [ -n "$URL" ] || URL="https://dl.lain42.top/downloads/stronghold-protocol/client/sp-client-payload.tar.gz"
+            echo "payload: $URL"
+            curl -fL --retry 3 --retry-delay 3 "$URL" -o payload.tar.gz
+          fi
+          SHA="${{ github.event.inputs.payload_sha256 }}"
+          if [ -n "$SHA" ]; then
+            if command -v sha256sum >/dev/null 2>&1; then GOT=$(sha256sum payload.tar.gz | cut -d' ' -f1); else GOT=$(shasum -a 256 payload.tar.gz | cut -d' ' -f1); fi
+            echo "payload.tar.gz sha256=$GOT"
+            [ "$GOT" = "$SHA" ] || { echo "闸门：payload sha256 不符：$GOT != $SHA"; exit 1; }
+          fi
           ls -lh payload.tar.gz
           tar -xzf payload.tar.gz -C build/client/www
           echo "解压文件数: $(find build/client/www -type f | wc -l)"
