@@ -275,7 +275,7 @@ jobs:
   #   2) **没有联机组件**：EasyTier 上游没有给 macOS 的二进制，所以 extraResources 的 ../build/lan 是空目录，
   #      客户端会报 `disabled`，选服页不显示联机卡片 —— 其余功能一切照旧。
   macos-dmg:
-    if: inputs.win_only != 'yes'
+    if: github.event.inputs.win_only != 'yes'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -380,7 +380,7 @@ jobs:
     # （「准备固定签名钥匙」那一步 exit 1，见 docs/ANDROID-SIGNING.md），而 GitHub 不允许在 job 级 `if:`
     # 里读 secrets —— 所以用仓库变量当开关：要出 apk 就设 Variable `SP_ANDROID_ENABLED=1` 并配好两个 secret，
     # 没设就整条 lane skipped，不会把整次构建染红。
-    if: vars.SP_ANDROID_ENABLED == '1' && inputs.win_only != 'yes'
+    if: vars.SP_ANDROID_ENABLED == '1' && github.event.inputs.win_only != 'yes'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -575,7 +575,7 @@ jobs:
   # 前面四道闸门与另两个 job 逐字一致（GitHub 的 workflow 不支持 YAML 锚点，所以只能抄；
   # 抄漏一处就是给玩家发一份没把关的包）。
   ios:
-    if: inputs.win_only != 'yes'
+    if: github.event.inputs.win_only != 'yes'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
