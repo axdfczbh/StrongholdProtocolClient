@@ -1,7 +1,7 @@
 # Stronghold Protocol · 端侧客户端打包
 
 > **这是社区维护分支，不是原作者发布的版本。**
-> 上游是 [lilyco-42/StrongholdProtocolClient](https://github.com/lilyco-42/StrongholdProtocolClient)；本分支对齐游戏本体 **v0.4.0**。
+> 上游是 [lilyco-42/StrongholdProtocolClient](https://github.com/lilyco-42/StrongholdProtocolClient)；本分支对齐游戏本体 **v0.4.2**。
 > 版权、许可、以及本分支相对上游改了什么，见 **[NOTICE.md](NOTICE.md)**。
 > 自动更新默认关闭（本分支不带更新源）。遇到问题请提到**本仓库**的 Issues，不要去找原作者。
 
